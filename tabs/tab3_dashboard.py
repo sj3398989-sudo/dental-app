@@ -8,7 +8,8 @@ import plotly.express as px
 import streamlit as st
 
 from config import (
-    GENERIC_ERROR_MESSAGE, PERIOD_LIST, PERIOD_MAP, SCORE_OPTIMAL, SCORE_STATE_NAMES, esc, log_error,
+    GENERIC_ERROR_MESSAGE, PERIOD_CUSTOM, PERIOD_DEFAULT, PERIOD_LIST, PERIOD_MAP, SCORE_OPTIMAL,
+    SCORE_STATE_NAMES, esc, log_error,
 )
 import ai_service
 
@@ -49,11 +50,32 @@ SCORE_NAME_MAP = {"contact": "コンタクト", "bite": "バイト", "fit": "適
 # ==========================================
 # 絞り込み
 # ==========================================
+def _default_custom_range():
+    today = pd.Timestamp.today().date()
+    return (today - pd.DateOffset(months=1)).date(), today
+
+
+def _init_custom_range():
+    if "s_p_from" not in st.session_state or "s_p_to" not in st.session_state:
+        st.session_state.s_p_from, st.session_state.s_p_to = _default_custom_range()
+
+
 def _apply_period(frame, period):
     if period == "すべて":
         return frame
+    if period == PERIOD_CUSTOM:
+        start, end = st.session_state.s_p_from, st.session_state.s_p_to
+        return frame[(frame["completion_date"] >= start) & (frame["completion_date"] <= end)]
     cutoff = pd.Timestamp.today().date() - pd.DateOffset(months=PERIOD_MAP[period])
     return frame[frame["completion_date"] >= cutoff.date()]
+
+
+def _period_label():
+    """現在の期間フィルタを表示用の文字列にする（例: 直近1ヶ月 / 2026/11/06〜2026/12/06）。"""
+    period = st.session_state.s_p
+    if period == PERIOD_CUSTOM:
+        return f"{st.session_state.s_p_from:%Y/%m/%d}〜{st.session_state.s_p_to:%Y/%m/%d}"
+    return period
 
 
 def get_dynamic_options(df, col_name):
@@ -76,6 +98,14 @@ def _filter_dataframe(df):
         if val != "すべて" and col in f_df.columns:
             f_df = f_df[f_df[col] == val]
     return _apply_period(f_df, st.session_state.s_p)
+
+
+def _reset_filters():
+    # on_click で実行することで、ウィジェット生成後の session_state 変更エラーを避ける
+    for k in FILTER_KEYS:
+        st.session_state[k] = "すべて"
+    st.session_state.s_p = PERIOD_DEFAULT
+    st.session_state.s_p_from, st.session_state.s_p_to = _default_custom_range()
 
 
 def _render_filters(df):
@@ -105,11 +135,17 @@ def _render_filters(df):
         with cf5:
             st.selectbox("種別", opt_r, index=idx_r, key="s_r", label_visibility="collapsed")
         with cf6:
-            if st.button("🔄 リセット", use_container_width=True, key="filter_reset_btn"):
-                for k in FILTER_KEYS:
-                    st.session_state[k] = "すべて"
-                st.session_state["s_p"] = "すべて"
-                st.rerun()
+            st.button("🔄 リセット", use_container_width=True, key="filter_reset_btn", on_click=_reset_filters)
+
+        if st.session_state.s_p == PERIOD_CUSTOM:
+            dc1, dc2, dc3 = st.columns([1, 1, 2])
+            with dc1:
+                st.date_input("開始日", key="s_p_from", format="YYYY/MM/DD")
+            with dc2:
+                st.date_input("終了日", key="s_p_to", format="YYYY/MM/DD")
+            with dc3:
+                if st.session_state.s_p_from > st.session_state.s_p_to:
+                    st.warning("開始日は終了日以前にしてください。")
 
 
 # ==========================================
@@ -231,7 +267,7 @@ def _render_ai_analysis(f_df):
         try:
             text = ai_service.analyze_quality_data(
                 dic, len(f_df), st.session_state.s_c, st.session_state.s_st,
-                st.session_state.s_m, st.session_state.s_r,
+                st.session_state.s_m, st.session_state.s_r, _period_label(),
             )
             st.info(text if text else "分析を完了できませんでした。")
         except Exception as e:
@@ -326,6 +362,7 @@ def build_html_report(f_df, stats):
     clinic = esc(st.session_state.s_c)
     sheet_type = esc(st.session_state.s_st)
     material = esc(st.session_state.s_m)
+    period = esc(_period_label())
     return f"""
             <html><head><meta charset="utf-8"><title>品質分析レポート - {clinic}</title>
             <style>
@@ -348,7 +385,7 @@ def build_html_report(f_df, stats):
             </head>
             <body>
                 <h2 style="color: #1D1D1F; border-bottom: 2px solid #E5E5EA; padding-bottom: 10px;">AI品質管理カルテ (大阪センター) - 品質分析レポート</h2>
-                <p style="color: #8E8E93; font-weight: 500; margin-bottom: 20px;">医院: {clinic} | 種別: {sheet_type} | 材料: {material} | 出力日: {date.today().isoformat()}</p>
+                <p style="color: #8E8E93; font-weight: 500; margin-bottom: 20px;">期間: {period} | 医院: {clinic} | 種別: {sheet_type} | 材料: {material} | 出力日: {date.today().isoformat()}</p>
 
                 <div class="report-section" style="background-color: #FFFFFF; padding: 25px; border-radius: 16px; border: 1px solid #E5E5EA; margin-bottom: 20px;">
                     <p style="margin: 0; font-size: 15px; line-height: 1.6;">
@@ -516,9 +553,12 @@ def render(global_df):
 
     df = global_df.copy()
 
-    for k in ["s_c", "s_st", "s_p", "s_m", "s_r"]:
+    for k in ["s_c", "s_st", "s_m", "s_r"]:
         if k not in st.session_state:
             st.session_state[k] = "すべて"
+    if "s_p" not in st.session_state:
+        st.session_state.s_p = PERIOD_DEFAULT
+    _init_custom_range()
 
     _render_filters(df)
     f_df = _filter_dataframe(df)
