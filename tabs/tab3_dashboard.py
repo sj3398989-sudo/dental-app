@@ -1,11 +1,13 @@
 """Tab 3: 分析ダッシュボード（連動絞り込み・品質指標・アラート・AI考察・レポート出力）。"""
 
 import base64
+import json
 from datetime import date
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import streamlit.components.v1 as components
 
 from config import (
     GENERIC_ERROR_MESSAGE, PERIOD_CUSTOM, PERIOD_DEFAULT, PERIOD_LIST, PERIOD_MAP, SCORE_OPTIMAL,
@@ -486,23 +488,37 @@ def _render_report_link(f_df, stats):
     if len(f_df) == 0:
         return
     html = build_html_report(f_df, stats)
-    b64 = base64.b64encode(html.encode("utf-8")).decode()
     st.markdown("<br>", unsafe_allow_html=True)
     st.markdown("### 📋 医院向けレポート出力", unsafe_allow_html=True)
     with st.container(border=True):
         col1, col2 = st.columns(2)
         with col1:
-            # レポートを新しいタブで開く（レポート内の window.print() ボタンで確実に動作）
-            st.markdown(
-                f'<a href="data:text/html;base64,{b64}" target="_blank" style="display: inline-block; width: 100%; padding: 14px 24px; background-color: #34C759; color: white; text-decoration: none; border-radius: 12px; font-weight: 600; box-shadow: 0 4px 12px rgba(52, 199, 89, 0.3); text-align: center;">🖨️ レポートを開いて印刷/PDF保存</a>',
-                unsafe_allow_html=True,
-            )
+            # data: URL のリンクは Streamlit の Markdown でサニタイズされ動作しないため、
+            # コンポーネント内のボタンから新しいタブにレポートを書き出す
+            components.html(_print_button_html(html), height=60)
         with col2:
-            # HTML ファイルをダウンロード
-            st.markdown(
-                f'<a href="data:text/html;base64,{b64}" download="quality_report.html" style="display: inline-block; width: 100%; padding: 14px 24px; background-color: #007AFF; color: white; text-decoration: none; border-radius: 12px; font-weight: 600; box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3); text-align: center;">📥 HTMLダウンロード</a>',
-                unsafe_allow_html=True,
+            st.download_button(
+                "📥 HTMLダウンロード", data=html, file_name="quality_report.html",
+                mime="text/html", use_container_width=True,
             )
+
+
+def _print_button_html(html):
+    """レポートを新しいタブに書き出して印刷ダイアログを開くボタン（iframe 内で動作）。"""
+    report_js = json.dumps(html).replace("</", "<\\/")
+    return f"""
+    <button id="print-report-btn" style="width: 100%; padding: 14px 24px; background-color: #34C759; color: white; border: none; border-radius: 12px; font-weight: 600; font-size: 16px; font-family: -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; box-shadow: 0 4px 12px rgba(52, 199, 89, 0.3);">🖨️ レポートを開いて印刷/PDF保存</button>
+    <script>
+        const reportHtml = {report_js};
+        document.getElementById('print-report-btn').addEventListener('click', function() {{
+            const w = window.open('', '_blank');
+            if (!w) {{ return; }}
+            w.document.open();
+            w.document.write(reportHtml);
+            w.document.close();
+        }});
+    </script>
+    """
 
 
 # ==========================================
