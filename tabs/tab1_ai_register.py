@@ -159,7 +159,7 @@ def _save_all(edited_df):
     # 解析に使ったファイルはセッションからも破棄する（メモリ上にも残さない）
     del st.session_state["r_list"], st.session_state["f_list"]
     st.session_state["uploader_key"] = "uploader_" + str(time.time())
-    st.success("🎉 データの一括保存が完了しました！")
+    st.toast("データの一括保存が完了しました！", icon="🎉")
     time.sleep(1.5)
     st.rerun()
 

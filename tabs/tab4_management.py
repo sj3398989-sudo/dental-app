@@ -157,7 +157,7 @@ def _save_manual_edits(df_for_edit):
         st.warning("保存できる変更がありませんでした。")
         return
 
-    st.success("🎉 編集内容を更新しました！画面を再読み込みします。")
+    st.toast("編集内容を更新しました！画面を再読み込みします。", icon="🎉")
     time.sleep(1.5)
     st.rerun()
 
