@@ -155,10 +155,10 @@ def extract_sheets_from_files(up_files, clinic_list_str,
 # ==========================================
 # 品質データの傾向分析
 # ==========================================
-def build_analysis_prompt(records, total, clinic, sheet_type, material, restoration_type):
+def build_analysis_prompt(records, total, clinic, sheet_type, material, restoration_type, period):
     return (
         f"【重要：必ず日本語で回答してください】\n"
-        f"対象データは全{total}件です。条件（医院:{clinic}, シート種別:{sheet_type}, "
+        f"対象データは全{total}件です。条件（期間:{period}, 医院:{clinic}, シート種別:{sheet_type}, "
         f"材料:{material}, 種別:{restoration_type}）の傾向分析をお願いします。\n"
         "評価スコアは「3が適正」「1が弱い（緩い・低い）」「5がきついの前提で、"
         "プロの歯科技工士の視点から考察・分析を行ってください。\n"
@@ -166,8 +166,8 @@ def build_analysis_prompt(records, total, clinic, sheet_type, material, restorat
     )
 
 
-def analyze_quality_data(records, total, clinic, sheet_type, material, restoration_type):
+def analyze_quality_data(records, total, clinic, sheet_type, material, restoration_type, period):
     """分析タブ用：絞り込み済みデータについて考察テキストを生成する。"""
-    prm = build_analysis_prompt(records, total, clinic, sheet_type, material, restoration_type)
+    prm = build_analysis_prompt(records, total, clinic, sheet_type, material, restoration_type, period)
     res = call_gemini_with_fallback(prm)
     return res.text if res else None
