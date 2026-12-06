@@ -32,7 +32,7 @@ jobs:
       - name: Access Streamlit App with Playwright
         run: |
           npx playwright install chromium
-          cat > /tmp/keep_alive.mjs << 'EOF'
+          cat > ./keep_alive.mjs << 'EOF'
           import { chromium } from 'playwright';
 
           const browser = await chromium.launch();
@@ -65,4 +65,4 @@ jobs:
           }
           EOF
 
-          node /tmp/keep_alive.mjs
+          node ./keep_alive.mjs
