@@ -106,6 +106,23 @@ def _apply_bridge_rule(item):
     return item
 
 
+def _format_duration(seconds):
+    s = max(1, round(seconds))
+    if s < 60:
+        return f"{s}秒"
+    minutes, secs = divmod(s, 60)
+    return f"{minutes}分{secs}秒"
+
+
+def _build_status_text(done, total, elapsed):
+    """処理済み件数と経過時間から、残り時間の目安を含む進捗文を作る。"""
+    if done == 0:
+        remain_txt = "残り時間を計算中..."
+    else:
+        remain_txt = f"残り 約{_format_duration(elapsed / done * (total - done))}"
+    return f"**⏳ 解析中... {done + 1}/{total}枚目 ｜ {remain_txt}**"
+
+
 def extract_sheets_from_files(up_files, clinic_list_str,
                               on_status=None, on_progress=None, on_error=None):
     """アップロードされた全ファイルを BATCH_SIZE 件ずつ解析し、抽出結果のリストを返す。
@@ -118,15 +135,15 @@ def extract_sheets_from_files(up_files, clinic_list_str,
 
     r_list = []
     total_files = len(up_files)
+    start_time = time.monotonic()
 
     for i in range(0, total_files, BATCH_SIZE):
         chunk_files = up_files[i:i + BATCH_SIZE]
-        current_end = min(i + BATCH_SIZE, total_files)
-        if on_status:
-            on_status(f"**⏳ 処理中... {i + 1}〜{current_end}枚目 / 全{total_files}枚**")
 
         for idx, f in enumerate(chunk_files):
             actual_idx = i + idx
+            if on_status:
+                on_status(_build_status_text(actual_idx, total_files, time.monotonic() - start_time))
             try:
                 cp = _file_to_content_part(f)
                 res = call_gemini_with_fallback(cp, prm, ai_config)
@@ -145,8 +162,8 @@ def extract_sheets_from_files(up_files, clinic_list_str,
                 if on_error:
                     on_error(f"⚠️ ファイルの解析に失敗しました（{f.name}）。このファイルはスキップされます。")
 
-        if on_progress:
-            on_progress(current_end / total_files)
+            if on_progress:
+                on_progress((actual_idx + 1) / total_files)
         time.sleep(1.0)
 
     return r_list
