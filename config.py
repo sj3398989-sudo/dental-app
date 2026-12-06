@@ -226,6 +226,11 @@ CUSTOM_CSS = """
         padding: 10px 16px !important;
     }
 
+    /* ボタンプレス：押している間だけ少し沈ませる */
+    .stButton>button:active {
+        transform: scale(0.97) !important;
+    }
+
     .stButton>button p {
         white-space: nowrap !important;
         margin: 0 !important;
