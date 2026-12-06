@@ -231,6 +231,15 @@ CUSTOM_CSS = """
         transform: scale(0.97) !important;
     }
 
+    /* レポート出力のHTMLダウンロード（印刷ボタンと高さを揃える。tab3_dashboard.REPORT_BUTTON_HEIGHT と同値） */
+    .st-key-report_html_dl button {
+        height: 56px !important;
+        min-height: 56px !important;
+        box-sizing: border-box !important;
+        border-radius: 12px !important;
+        font-weight: 600 !important;
+    }
+
     .stButton>button p {
         white-space: nowrap !important;
         margin: 0 !important;
