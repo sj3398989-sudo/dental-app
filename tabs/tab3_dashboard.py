@@ -24,6 +24,9 @@ AI_SAFE_COLUMNS = [
 # 念のため、AI送信・レポート出力から必ず除外する識別情報カラム
 PII_COLUMNS = ["slip_number"]
 
+# レポート出力の2ボタンの高さ（CSS の .st-key-report_html_dl と揃えること）
+REPORT_BUTTON_HEIGHT = 56
+
 # 絞り込み条件のセッションキー → 対象カラム
 FILTER_KEYS = {
     "s_c": "clinic_name",
@@ -495,19 +498,23 @@ def _render_report_link(f_df, stats):
         with col1:
             # data: URL のリンクは Streamlit の Markdown でサニタイズされ動作しないため、
             # コンポーネント内のボタンから新しいタブにレポートを書き出す
-            components.html(_print_button_html(html), height=60)
+            components.html(_print_button_html(html), height=REPORT_BUTTON_HEIGHT)
         with col2:
-            st.download_button(
-                "📥 HTMLダウンロード", data=html, file_name="quality_report.html",
-                mime="text/html", use_container_width=True,
-            )
+            with st.container(key="report_html_dl"):
+                st.download_button(
+                    "📥 HTMLダウンロード", data=html, file_name="quality_report.html",
+                    mime="text/html", use_container_width=True,
+                )
 
 
 def _print_button_html(html):
     """レポートを新しいタブに書き出して印刷ダイアログを開くボタン（iframe 内で動作）。"""
     report_js = json.dumps(html).replace("</", "<\\/")
     return f"""
-    <button id="print-report-btn" style="width: 100%; padding: 14px 24px; background-color: #34C759; color: white; border: none; border-radius: 12px; font-weight: 600; font-size: 16px; font-family: -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; box-shadow: 0 4px 12px rgba(52, 199, 89, 0.3);">🖨️ レポートを開いて印刷/PDF保存</button>
+    <style>
+        body {{ margin: 0; }}
+    </style>
+    <button id="print-report-btn" style="width: 100%; height: {REPORT_BUTTON_HEIGHT}px; box-sizing: border-box; margin: 0; padding: 0 24px; background-color: #34C759; color: white; border: none; border-radius: 12px; font-weight: 600; font-size: 16px; font-family: -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; box-shadow: 0 4px 12px rgba(52, 199, 89, 0.3);">🖨️ レポートを開いて印刷/PDF保存</button>
     <script>
         const reportHtml = {report_js};
         document.getElementById('print-report-btn').addEventListener('click', function() {{
