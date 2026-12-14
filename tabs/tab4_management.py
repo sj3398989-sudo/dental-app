@@ -3,7 +3,6 @@
 患者名・画像は保持しないため、レコードの識別は伝票番号（slip_number）で行う。
 """
 
-import re
 import time
 
 import pandas as pd
@@ -11,7 +10,7 @@ import streamlit as st
 
 from config import (
     GENERIC_ERROR_MESSAGE, MATERIAL_LIST, SCORE_MAX, SCORE_MIN, SHEET_TYPE_LIST, TYPE_LIST,
-    log_error,
+    log_error, tooth_sort_key,
 )
 from database import (
     delete_evaluation, delete_many, merge_clinic_name, restore_evaluations,
@@ -45,7 +44,7 @@ def _render_search(df):
             "evaluations.csv", "text/csv", use_container_width=True)
 
         tooth_values = [str(v) for v in df["tooth_position"].dropna().unique() if str(v) != ""]
-        tooth_opts = ["すべて"] + sorted(tooth_values, key=_tooth_sort_key)
+        tooth_opts = ["すべて"] + sorted(tooth_values, key=tooth_sort_key)
         current_tooth = st.session_state.get("m_tooth_filter", "すべて")
         tooth_idx = tooth_opts.index(current_tooth) if current_tooth in tooth_opts else 0
         tooth_filter = st.selectbox(
@@ -67,17 +66,10 @@ def _render_search(df):
 # ==========================================
 # 一括編集テーブル
 # ==========================================
-def _tooth_sort_key(value):
-    """部位を歯番号の数値順で並べるキー（数字を含まない部位は末尾）。"""
-    text = str(value or "")
-    m = re.search(r"\d+", text)
-    return (0, int(m.group()), text) if m else (1, 0, text)
-
-
 def _sort_by_tooth(df):
     if df.empty or "tooth_position" not in df.columns:
         return df
-    order = sorted(range(len(df)), key=lambda i: _tooth_sort_key(df["tooth_position"].iat[i]))
+    order = sorted(range(len(df)), key=lambda i: tooth_sort_key(df["tooth_position"].iat[i]))
     return df.iloc[order]
 
 

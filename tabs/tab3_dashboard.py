@@ -11,7 +11,7 @@ import streamlit.components.v1 as components
 
 from config import (
     GENERIC_ERROR_MESSAGE, PERIOD_CUSTOM, PERIOD_DEFAULT, PERIOD_LIST, PERIOD_MAP, SCORE_OPTIMAL,
-    SCORE_STATE_NAMES, esc, log_error,
+    SCORE_STATE_NAMES, esc, log_error, tooth_sort_key,
 )
 import ai_service
 
@@ -33,6 +33,7 @@ FILTER_KEYS = {
     "s_st": "sheet_type",
     "s_m": "material",
     "s_r": "restoration_type",
+    "s_t": "tooth_position",
 }
 
 # クロス集計表の並び順の選択肢（表示名 → 並べ替えに使う列と昇順かどうか）
@@ -100,7 +101,9 @@ def get_dynamic_options(df, col_name):
             temp = temp[temp[col] == val]
 
     if col_name in temp.columns:
-        return ["すべて"] + sorted(list(temp[col_name].dropna().unique()))
+        values = list(temp[col_name].dropna().unique())
+        key = tooth_sort_key if col_name == "tooth_position" else None
+        return ["すべて"] + sorted(values, key=key)
     return ["すべて"]
 
 
@@ -125,29 +128,33 @@ def _render_filters(df):
     st.caption("💡 いずれかの条件を選ぶと、該当しない選択肢が自動で消えます（連動絞り込み）")
 
     with st.container(border=True):
-        cf1, cf2, cf3, cf4, cf5, cf6 = st.columns([1, 1, 1, 1, 1, 0.6])
+        cf1, cf2, cf3, cf4, cf5, cf6, cf7 = st.columns([1, 1, 1, 1, 1, 1, 0.6])
         opt_c = get_dynamic_options(df, "clinic_name")
         opt_st = get_dynamic_options(df, "sheet_type")
         opt_m = get_dynamic_options(df, "material")
         opt_r = get_dynamic_options(df, "restoration_type")
+        opt_t = get_dynamic_options(df, "tooth_position")
 
         idx_p = PERIOD_LIST.index(st.session_state.s_p) if st.session_state.s_p in PERIOD_LIST else 0
         idx_c = opt_c.index(st.session_state.s_c) if st.session_state.s_c in opt_c else 0
         idx_st = opt_st.index(st.session_state.s_st) if st.session_state.s_st in opt_st else 0
         idx_m = opt_m.index(st.session_state.s_m) if st.session_state.s_m in opt_m else 0
         idx_r = opt_r.index(st.session_state.s_r) if st.session_state.s_r in opt_r else 0
+        idx_t = opt_t.index(st.session_state.s_t) if st.session_state.s_t in opt_t else 0
 
         with cf1:
-            st.selectbox("医院", opt_c, index=idx_c, key="s_c", label_visibility="collapsed")
+            st.selectbox("医院", opt_c, index=idx_c, key="s_c")
         with cf2:
-            st.selectbox("シート", opt_st, index=idx_st, key="s_st", label_visibility="collapsed")
+            st.selectbox("シート種別", opt_st, index=idx_st, key="s_st")
         with cf3:
-            st.selectbox("期間", PERIOD_LIST, index=idx_p, key="s_p", label_visibility="collapsed")
+            st.selectbox("期間", PERIOD_LIST, index=idx_p, key="s_p")
         with cf4:
-            st.selectbox("材料", opt_m, index=idx_m, key="s_m", label_visibility="collapsed")
+            st.selectbox("材料", opt_m, index=idx_m, key="s_m")
         with cf5:
-            st.selectbox("種別", opt_r, index=idx_r, key="s_r", label_visibility="collapsed")
+            st.selectbox("種別", opt_r, index=idx_r, key="s_r")
         with cf6:
+            st.selectbox("部位", opt_t, index=idx_t, key="s_t")
+        with cf7:
             st.button("🔄 リセット", use_container_width=True, key="filter_reset_btn", on_click=_reset_filters)
 
         if st.session_state.s_p == PERIOD_CUSTOM:
@@ -587,7 +594,7 @@ def render(global_df):
 
     df = global_df.copy()
 
-    for k in ["s_c", "s_st", "s_m", "s_r"]:
+    for k in ["s_c", "s_st", "s_m", "s_r", "s_t"]:
         if k not in st.session_state:
             st.session_state[k] = "すべて"
     if "s_p" not in st.session_state:
