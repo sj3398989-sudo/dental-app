@@ -3,6 +3,7 @@
 患者名・画像は保持しないため、レコードの識別は伝票番号（slip_number）で行う。
 """
 
+import re
 import time
 
 import pandas as pd
@@ -43,20 +44,43 @@ def _render_search(df):
             "📥 CSVダウンロード", df.to_csv(index=False).encode("utf-8-sig"),
             "evaluations.csv", "text/csv", use_container_width=True)
 
-    if not search_query:
-        return df
+        tooth_values = [str(v) for v in df["tooth_position"].dropna().unique() if str(v) != ""]
+        tooth_opts = ["すべて"] + sorted(tooth_values, key=_tooth_sort_key)
+        current_tooth = st.session_state.get("m_tooth_filter", "すべて")
+        tooth_idx = tooth_opts.index(current_tooth) if current_tooth in tooth_opts else 0
+        tooth_filter = st.selectbox(
+            "📍 部位で絞り込み", tooth_opts, index=tooth_idx, key="m_tooth_filter")
 
-    # regex=False：入力をそのままの文字列として扱う（正規表現の誤爆・過負荷を防ぐ）
-    matched = (
-        df["slip_number"].astype(str).str.contains(search_query, na=False, regex=False)
-        | df["clinic_name"].astype(str).str.contains(search_query, na=False, regex=False)
-    )
-    return df[matched]
+    if search_query:
+        # regex=False：入力をそのままの文字列として扱う（正規表現の誤爆・過負荷を防ぐ）
+        matched = (
+            df["slip_number"].astype(str).str.contains(search_query, na=False, regex=False)
+            | df["clinic_name"].astype(str).str.contains(search_query, na=False, regex=False)
+        )
+        df = df[matched]
+
+    if tooth_filter != "すべて":
+        df = df[df["tooth_position"].astype(str) == tooth_filter]
+    return df
 
 
 # ==========================================
 # 一括編集テーブル
 # ==========================================
+def _tooth_sort_key(value):
+    """部位を歯番号の数値順で並べるキー（数字を含まない部位は末尾）。"""
+    text = str(value or "")
+    m = re.search(r"\d+", text)
+    return (0, int(m.group()), text) if m else (1, 0, text)
+
+
+def _sort_by_tooth(df):
+    if df.empty or "tooth_position" not in df.columns:
+        return df
+    order = sorted(range(len(df)), key=lambda i: _tooth_sort_key(df["tooth_position"].iat[i]))
+    return df.iloc[order]
+
+
 def _render_editor(df_for_edit):
     return st.data_editor(
         df_for_edit,
@@ -237,7 +261,7 @@ def render(global_df):
         st.info("保存されたデータはまだありません。")
         return
 
-    df = _render_search(global_df.copy())
+    df = _sort_by_tooth(_render_search(global_df.copy()))
 
     st.markdown("---")
     st.markdown("#### 📝 データの一括編集・削除")
