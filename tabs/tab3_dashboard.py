@@ -35,6 +35,14 @@ FILTER_KEYS = {
     "s_r": "restoration_type",
 }
 
+# クロス集計表の並び順の選択肢（表示名 → 並べ替えに使う列と昇順かどうか）
+CROSS_SORT_OPTIONS = {
+    "件数（多い順）": ("件数", False),
+    "コンタクト平均（高い順）": ("コンタクト平均", False),
+    "バイト平均（高い順）": ("バイト平均", False),
+    "適合平均（高い順）": ("適合平均", False),
+}
+
 # 品質偏差アラートのしきい値（適正値 3.0 からの許容幅）
 ALERT_HIGH = 3.4
 ALERT_LOW = 2.6
@@ -253,6 +261,9 @@ def _render_cross_tab(f_df):
             st.success("✅ 特定の医院×材料における顕著な品質偏差（大きなズレ）は検出されませんでした。")
 
         st.markdown("<br><b>【医院 × 材料別 スコアマトリクス】</b>", unsafe_allow_html=True)
+        sort_label = st.selectbox("並び順", list(CROSS_SORT_OPTIONS), key="cross_sort")
+        sort_col, ascending = CROSS_SORT_OPTIONS[sort_label]
+        cross_df = cross_df.sort_values(sort_col, ascending=ascending)
         st.dataframe(
             cross_df.style.format(
                 {"コンタクト平均": "{:.2f}", "バイト平均": "{:.2f}", "適合平均": "{:.2f}"}),

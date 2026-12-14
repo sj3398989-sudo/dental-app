@@ -137,6 +137,9 @@ elif nav_option == "⚙️ データ管理" and st.session_state.nav_mode != "ma
     st.session_state.nav_mode = "management"
     st.rerun()
 
+st.caption("📊 品質ダッシュボード：シート画像からデータを登録し、絞り込み・品質分析・レポート出力を行います。")
+st.caption("⚙️ データ管理：1件ずつの手動登録、保存済みデータの検索・編集・削除、CSV出力・復旧を行います。")
+
 st.divider()
 
 # ==========================================
@@ -149,7 +152,7 @@ if st.session_state.nav_mode == "dashboard":
     tab3_dashboard.render(global_df)
 elif st.session_state.nav_mode == "management":
     # ⚙️ データ管理: 手動修正 + 管理画面
-    mgmt_tab1, mgmt_tab2 = st.tabs(["✍️ 手動修正", "📋 全件管理"])
+    mgmt_tab1, mgmt_tab2 = st.tabs(["✍️ 手動登録（1件ずつ入力）", "📋 保存データの検索・編集・削除"])
     with mgmt_tab1:
         tab2_manual.render()
     with mgmt_tab2:
