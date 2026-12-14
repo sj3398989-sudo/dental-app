@@ -35,6 +35,13 @@ PERIOD_MAP = {"直近1ヶ月": 1, "直近2ヶ月": 2, "直近3ヶ月": 3, "直�
 PERIOD_DEFAULT = "直近1ヶ月"
 PERIOD_CUSTOM = "期間指定"
 
+
+def tooth_sort_key(value):
+    """部位を歯番号の数値順で並べるキー（数字を含まない部位は末尾）。"""
+    text = str(value or "")
+    m = re.search(r"\d+", text)
+    return (0, int(m.group()), text) if m else (1, 0, text)
+
 # ==========================================
 # セキュリティ設定
 # ==========================================
