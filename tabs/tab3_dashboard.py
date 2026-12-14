@@ -11,7 +11,7 @@ import streamlit.components.v1 as components
 
 from config import (
     GENERIC_ERROR_MESSAGE, PERIOD_CUSTOM, PERIOD_DEFAULT, PERIOD_LIST, PERIOD_MAP, SCORE_OPTIMAL,
-    SCORE_STATE_NAMES, esc, log_error, tooth_sort_key,
+    SCORE_STATE_NAMES, esc, log_error, tooth_matches,
 )
 import ai_service
 
@@ -33,7 +33,6 @@ FILTER_KEYS = {
     "s_st": "sheet_type",
     "s_m": "material",
     "s_r": "restoration_type",
-    "s_t": "tooth_position",
 }
 
 # クロス集計表の並び順の選択肢（表示名 → 並べ替えに使う列と昇順かどうか）
@@ -92,18 +91,24 @@ def _period_label():
     return period
 
 
+def _apply_tooth(frame):
+    query = st.session_state.s_t
+    if not query.strip() or "tooth_position" not in frame.columns:
+        return frame
+    return frame[frame["tooth_position"].apply(lambda v: tooth_matches(v, query))]
+
+
 def get_dynamic_options(df, col_name):
     """他の絞り込み条件を適用した上で、該当0件の選択肢を除いた候補を返す。"""
     temp = _apply_period(df.copy(), st.session_state.s_p)
+    temp = _apply_tooth(temp)
     for key, col in FILTER_KEYS.items():
         val = st.session_state[key]
         if val != "すべて" and col_name != col and col in temp.columns:
             temp = temp[temp[col] == val]
 
     if col_name in temp.columns:
-        values = list(temp[col_name].dropna().unique())
-        key = tooth_sort_key if col_name == "tooth_position" else None
-        return ["すべて"] + sorted(values, key=key)
+        return ["すべて"] + sorted(list(temp[col_name].dropna().unique()))
     return ["すべて"]
 
 
@@ -113,13 +118,14 @@ def _filter_dataframe(df):
         val = st.session_state[key]
         if val != "すべて" and col in f_df.columns:
             f_df = f_df[f_df[col] == val]
-    return _apply_period(f_df, st.session_state.s_p)
+    return _apply_period(_apply_tooth(f_df), st.session_state.s_p)
 
 
 def _reset_filters():
     # on_click で実行することで、ウィジェット生成後の session_state 変更エラーを避ける
     for k in FILTER_KEYS:
         st.session_state[k] = "すべて"
+    st.session_state.s_t = ""
     st.session_state.s_p = PERIOD_DEFAULT
     st.session_state.s_p_from, st.session_state.s_p_to = _default_custom_range()
 
@@ -133,14 +139,12 @@ def _render_filters(df):
         opt_st = get_dynamic_options(df, "sheet_type")
         opt_m = get_dynamic_options(df, "material")
         opt_r = get_dynamic_options(df, "restoration_type")
-        opt_t = get_dynamic_options(df, "tooth_position")
 
         idx_p = PERIOD_LIST.index(st.session_state.s_p) if st.session_state.s_p in PERIOD_LIST else 0
         idx_c = opt_c.index(st.session_state.s_c) if st.session_state.s_c in opt_c else 0
         idx_st = opt_st.index(st.session_state.s_st) if st.session_state.s_st in opt_st else 0
         idx_m = opt_m.index(st.session_state.s_m) if st.session_state.s_m in opt_m else 0
         idx_r = opt_r.index(st.session_state.s_r) if st.session_state.s_r in opt_r else 0
-        idx_t = opt_t.index(st.session_state.s_t) if st.session_state.s_t in opt_t else 0
 
         with cf1:
             st.selectbox("医院", opt_c, index=idx_c, key="s_c")
@@ -153,7 +157,10 @@ def _render_filters(df):
         with cf5:
             st.selectbox("種別", opt_r, index=idx_r, key="s_r")
         with cf6:
-            st.selectbox("部位", opt_t, index=idx_t, key="s_t")
+            st.text_input(
+                "部位", key="s_t", placeholder="例: 11, 12",
+                help="歯番号をカンマ区切りで入力します。1つでも含む記録が対象になります（例: 12-13 は 12 にも 13 にも一致）。",
+            )
         with cf7:
             st.button("🔄 リセット", use_container_width=True, key="filter_reset_btn", on_click=_reset_filters)
 
@@ -594,9 +601,11 @@ def render(global_df):
 
     df = global_df.copy()
 
-    for k in ["s_c", "s_st", "s_m", "s_r", "s_t"]:
+    for k in ["s_c", "s_st", "s_m", "s_r"]:
         if k not in st.session_state:
             st.session_state[k] = "すべて"
+    if "s_t" not in st.session_state:
+        st.session_state.s_t = ""
     if "s_p" not in st.session_state:
         st.session_state.s_p = PERIOD_DEFAULT
     _init_custom_range()

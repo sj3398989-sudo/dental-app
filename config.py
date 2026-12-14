@@ -9,6 +9,7 @@ import html
 import logging
 import os
 import re
+import unicodedata
 
 # ==========================================
 # 選択肢マスタ
@@ -41,6 +42,27 @@ def tooth_sort_key(value):
     text = str(value or "")
     m = re.search(r"\d+", text)
     return (0, int(m.group()), text) if m else (1, 0, text)
+
+
+def tooth_matches(value, query):
+    """部位（例: 11 / 12-13）が、入力された歯番号のいずれかを含めば True。
+
+    入力は「,」「、」や空白で区切る。数字を含まない入力（例: ブリッジ）は文字列の一部一致で判定する。
+    空の入力は絞り込みなしとして True を返す。
+    """
+    tokens = [t for t in re.split(r"[,、，\s]+", unicodedata.normalize("NFKC", query or "")) if t]
+    if not tokens:
+        return True
+    text = unicodedata.normalize("NFKC", str(value or ""))
+    record_numbers = {int(n) for n in re.findall(r"\d+", text)}
+    for token in tokens:
+        numbers = [int(n) for n in re.findall(r"\d+", token)]
+        if numbers:
+            if any(n in record_numbers for n in numbers):
+                return True
+        elif token in text:
+            return True
+    return False
 
 # ==========================================
 # セキュリティ設定
