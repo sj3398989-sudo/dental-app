@@ -14,6 +14,7 @@ from config import MATERIAL_LIST, TYPE_LIST, log_error
 
 # 優先順にフォールバックするモデル（レート制限対応）
 MODEL_FALLBACK_CHAIN = [
+    "gemini-3.1-flash-lite",
     "gemini-4-hydrogen",
     "gemini-4-carbon",
     "gemini-4-argon",
